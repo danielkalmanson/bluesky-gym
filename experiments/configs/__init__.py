@@ -4,7 +4,7 @@ import copy
 
 from experiments.configs import (
     concurrent_competition, ppo_competition, ppo_multi_agent,
-    sac_competition, sac_nav, sac_speed,
+    sac_competition, sac_nav, sac_nav_dh20, sac_speed,
 )
 from experiments.configs.base import ExperimentConfig
 
@@ -13,6 +13,7 @@ CONFIGS: dict[str, ExperimentConfig] = {
     "ppo_competition": ppo_competition.CONFIG,
     "ppo_multi_agent": ppo_multi_agent.CONFIG,
     "sac_nav": sac_nav.CONFIG,
+    "sac_nav_dh20": sac_nav_dh20.CONFIG,
     "sac_speed": sac_speed.CONFIG,
     "concurrent_competition": concurrent_competition.CONFIG,
 }
