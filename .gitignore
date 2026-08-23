@@ -5,5 +5,7 @@ TODO.txt
 images/
 logs/
 models/
+artifacts/
 dist/
+experiments/reports/data/
 
