@@ -12,6 +12,7 @@ import torch
 from stable_baselines3.common.callbacks import CheckpointCallback
 
 from bluesky_gym.utils.logger import CSVLoggerCallback
+from experiments.trainers.callbacks import SubprocessEvalCallback
 from experiments.configs.base import ExperimentConfig
 
 
@@ -97,7 +98,7 @@ class BaseTrainer(ABC):
         if not (cfg.training.resume_from and os.path.exists(config_path)):
             dump_run_config(cfg, config_path)
 
-        return [
+        callbacks = [
             CSVLoggerCallback(cfg.logs_dir + f"/{cfg.name}/", self.log_filename),
             CheckpointCallback(
                 save_freq=max(cfg.training.total_timesteps // 10, 10_000),
@@ -105,6 +106,14 @@ class BaseTrainer(ABC):
                 name_prefix="ckpt",
             ),
         ]
+        if cfg.training.eval_freq:
+            callbacks.append(SubprocessEvalCallback(
+                cfg,
+                eval_freq=cfg.training.eval_freq,
+                n_episodes=cfg.training.eval_episodes,
+                seed=cfg.training.eval_seed,
+            ))
+        return callbacks
 
     def train(self):
         cfg = self.config

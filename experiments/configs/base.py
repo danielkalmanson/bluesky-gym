@@ -44,6 +44,16 @@ class TrainingConfig:
     # Algorithm-specific kwargs (network size, batch size, …)
     algo_kwargs: dict[str, Any] = field(default_factory=dict)
 
+    # Periodic evaluation during training. 0 disables it. Each evaluation runs
+    # in a SUBPROCESS (BlueSky is a process-global singleton, so SB3's
+    # EvalCallback would corrupt the training env) and the best checkpoint is
+    # copied to artifacts/<name>/best_model.zip at the end.
+    # eval_seed is deliberately not 42: selecting on the episodes you then
+    # report inflates the reported score (+1.6 to +2.6 pp, measured).
+    eval_freq: int = 0
+    eval_episodes: int = 100
+    eval_seed: int = 43
+
     # Continue training from a saved model instead of starting fresh.
     # Either a run directory ("artifacts/sac_nav") or a model path
     # ("artifacts/sac_nav/model"). Usually set via `train.py --resume`.
@@ -72,6 +82,12 @@ class ExperimentConfig:
 
     # SB3 policy class: "MlpPolicy" | "MultiInputPolicy"
     policy: str = "MultiInputPolicy"
+
+    # Registry key this config was loaded under (see configs/__init__.py).
+    # ``--name`` rewrites ``name`` so artifacts land elsewhere, but the key
+    # stays put -- subprocesses that need to rebuild this config must look it up
+    # by the key, not by the run name.
+    source_key: str = ""
 
     # Relative to repo root
     artifacts_dir: str = "artifacts"

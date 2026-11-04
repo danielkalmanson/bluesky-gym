@@ -28,4 +28,6 @@ def get_config(name: str) -> ExperimentConfig:
     if name not in CONFIGS:
         available = ", ".join(sorted(CONFIGS))
         raise KeyError(f"Unknown config {name!r}. Available: {available}")
-    return copy.deepcopy(CONFIGS[name])
+    cfg = copy.deepcopy(CONFIGS[name])
+    cfg.source_key = name
+    return cfg
