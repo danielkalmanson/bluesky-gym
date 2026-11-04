@@ -25,7 +25,7 @@ config (``experiments/configs/rewards.py``), so they are recorded per run.
 import numpy as np
 import bluesky as bs
 from gymnasium import spaces
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import nearest_points
 
 import bluesky_gym.envs.common.functions as fn
@@ -49,6 +49,7 @@ OBS_KEYS = (
     "obstacle_sin_bearing", "obstacle_inside",
     "sector_point_distance", "sector_point_cos_bearing",
     "sector_point_sin_bearing", "inside_sector",
+    "path_to_goal_clear",
 )
 
 
@@ -145,6 +146,33 @@ def obstacle_polygons(env):
     return env._poly_cache
 
 
+def goal_nm(env):
+    """This episode's goal in the flat NM frame. Cached — it does not move."""
+    if getattr(env, "_goal_scenario", None) is not env.scenario:
+        env._goal_nm = fn.latlong_to_nm(np.array(env.scenario.center),
+                                        np.array([env.goal_lat, env.goal_lon]))
+        env._goal_scenario = env.scenario
+    return env._goal_nm
+
+
+def path_to_goal_clear(env, ac_id):
+    """1.0 when the straight line to the goal misses every restricted area.
+
+    The one thing the per-obstacle distance/bearing slots do not express: whether
+    a corridor is passable. Inferring it from five (distance, bearing) pairs is
+    hard -- the obstacles merge into multi-part blobs on ~30% of scenarios -- and
+    a policy that cannot infer it substitutes a veer-away-when-near reflex, which
+    is what the shipped policy does. Only obstacles are tested: the sector is
+    convex on every generated scenario, so a line from inside it to an interior
+    goal stays inside.
+    """
+    idx = bs.traf.id2idx(ac_id)
+    own_nm = fn.latlong_to_nm(np.array(env.scenario.center),
+                              np.array([bs.traf.lat[idx], bs.traf.lon[idx]]))
+    line = LineString([own_nm, goal_nm(env)])
+    return 0.0 if any(poly.intersects(line) for poly in obstacle_polygons(env)) else 1.0
+
+
 def observation_space(env):
     """The slice of a competition env's observation this policy needs."""
     return spaces.Dict({
@@ -152,6 +180,7 @@ def observation_space(env):
         **env.airspeed_obs.space(),
         **env.obstacle_obs.space(),
         **env.sector_obs.space(),
+        "path_to_goal_clear": spaces.Box(0.0, 1.0, shape=(1,), dtype=np.float64),
     })
 
 
@@ -161,6 +190,7 @@ def observe(env, ac_id):
         **env.airspeed_obs.observe(ac_id),
         **env.obstacle_obs.observe(ac_id, obstacle_polygons(env), env.scenario.center),
         **env.sector_obs.observe(ac_id, env.scenario.sector, not env._outside_sector),
+        "path_to_goal_clear": np.array([path_to_goal_clear(env, ac_id)]),
     }
 
 
@@ -176,9 +206,11 @@ def clearance_cost(env, ac_id):
     Gives a gradient *before* a restricted-area entry, which the sparse
     event/time metrics alone do not — they only fire once already inside.
     Measured from the true edge, so the band tracks the shape of the area
-    instead of a circle drawn around it.
+    instead of a circle drawn around it. ``clearance_exponent`` shapes the ramp;
+    see ``NavRewardConfig``.
     """
-    band_km = nav_reward_config(env).clearance_band_km
+    w = nav_reward_config(env)
+    band_km, exponent = w.clearance_band_km, w.clearance_exponent
 
     idx = bs.traf.id2idx(ac_id)
     own_nm = fn.latlong_to_nm(np.array(env.scenario.center),
@@ -189,7 +221,7 @@ def clearance_cost(env, ac_id):
     for poly in obstacle_polygons(env):
         clearance_km = _signed_distance_nm(point, poly) * NM2KM
         if clearance_km < band_km:
-            cost += 1.0 - max(clearance_km, 0.0) / band_km
+            cost += (1.0 - max(clearance_km, 0.0) / band_km) ** exponent
     return cost
 
 
@@ -218,6 +250,7 @@ def reward(env, ac_id, prev_goal_km):
         + w.w_sector_time * (m["time_outside_sector"] - base["time_outside_sector"])
         + w.w_sector_event * (m["sector_exit_events"] - base["sector_exit_events"])
         + w.w_clearance * clearance_cost(env, ac_id)
+        + w.w_path_blocked * (1.0 - path_to_goal_clear(env, ac_id))
         + w.w_time * (m["flight_time"] - base["flight_time"])
     )
 

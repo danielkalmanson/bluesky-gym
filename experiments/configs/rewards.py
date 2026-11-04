@@ -29,6 +29,21 @@ class NavRewardConfig:
     w_clearance: float = -0.2         # dense penalty for crowding an obstacle
     w_time: float = -0.001            # per simulated second
 
+    # Per decision step during which the straight line to the goal is blocked by
+    # an obstacle. Pressure to *resolve* a blockage promptly rather than veer
+    # around it indefinitely: the shipped policy detours 4.5x more than the
+    # geometric optimum on blocked scenarios (32.5% against a 7.2% floor) and
+    # deadlocks entirely on 4.8% of episodes. 0.0 disables the term.
+    w_path_blocked: float = 0.0
+
+    # Shape of the clearance ramp inside the band: cost = (1 - d/band) ** exp.
+    # 1.0 is the original linear ramp. Raising it concentrates the penalty at the
+    # edge, where the policy clips obstacles (entries are grazes at ~0.4 km),
+    # while leaving the 4-5 km regime alone, where it already over-avoids. At
+    # exp=2 with w_clearance=-1.0 the profile is cost-neutral at 4 km, cheaper
+    # beyond it, and 5x steeper at the edge than the shipped linear w=-0.2.
+    clearance_exponent: float = 1.0
+
     # Width of the obstacle-proximity band, measured from the true polygon edge.
     # At 15 km (the pre-polygon value, applied outside a mean 29.5 NM enclosing
     # radius) the band covered 71% of the sector and acted as constant drag; at
