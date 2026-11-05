@@ -4,9 +4,9 @@ One file per MDP idea, each a `CompetitionEnv`/`CompetitionZooEnv` subclass
 overriding `_get_obs`, `_get_reward`, `_get_action`. Variants are never
 overwritten — copy a template, give it a name, wire it into a config.
 
-This file is also the lineage record for the competition nav work: four measured
-runs, a fifth training. **Read "Already tried" before proposing a change** —
-three of the four measured neutral-to-worse and the reasons are specific.
+This file is also the lineage record for the competition nav work: six measured
+runs. **Read "Already tried" before proposing a change** — four of the six
+measured neutral-to-worse and the reasons are specific.
 
 Other files here: `speed_avoid.py` (speed-only collision avoidance, traffic-only
 obs, `sac_speed`), `multi_policy.py` (one rollout, two independent heads — nav +
@@ -23,7 +23,9 @@ every scored metric at once, paired on the same scenarios — clean-goal share
 −10.99 s, flight time −66 s. Note 300k/400k/500k are a statistically tied
 plateau (pairwise p=0.11–0.56), so 400k is the point-estimate leader, not a
 significant winner; **`ckpt_500000` is the pick if path efficiency outranks
-safety** (best blocked-line excess and flight time).
+safety** (best blocked-line excess and flight time). `sac_nav_arcs_buf`
+challenged this pick on a single variable and lost on clean share (82.3% vs
+86.3%, p=0.014), so the choice stands.
 
 Previously best, now superseded: `sac_nav_dh20` `ckpt_700000` (94.9 / 77.0).
 `sac_nav_clearpath` measured worse than dh20 on clean-goal share (74.4% vs
@@ -43,10 +45,14 @@ first 1000 episodes, `deterministic=True`). Reward weights live in the matching
 | `sac_nav_dh20` | same | `d_heading` 45 → 20; `w_reach` 10 → 50 | **94.9** | **1224** | **24.20** | **77.0** |
 | `sac_nav_clearpath` | same + `path_to_goal_clear` (13 keys) | `w_clearance` −0.2 → −1.0 with `clearance_exponent` 2.0; `w_path_blocked` −0.15 | 94.2 | 1224 | 26.43 | 74.4 |
 | **`sac_nav_arcs`** | `nav_arcs.NavArcsEnv`, `ArcObstacleObservation` (17 keys) | obstacles as angular intervals: 2 tangent bearings + subtended width per obstacle. Reward/action byte-for-byte `sac_nav_dh20` | **97.2** | **1158** | **13.22** | **86.3** |
+| `sac_nav_arcs_buf` | `nav_arcs.NavArcsEnv`, `tangent_buffer_km=5.0` | tangent bearings dilated by the clearance band so the reported tangent is flyable. Otherwise byte-for-byte `sac_nav_arcs`; 500k steps, eval every 50k | 96.3 | 1162 | 17.55 | 82.3 |
 | _hold-course (zero action)_ | — | reference, not a policy | 100.0 | 852 | 129.91 | 43.7 |
 
 Shipped checkpoints: polyobs `ckpt_800000`, dh20 `ckpt_700000`, clearpath
-`ckpt_500000`, arcs `ckpt_400000`. The first `sac_nav` run has **no seed-42 figures** — the polygon
+`ckpt_500000`, arcs `ckpt_400000`. `sac_nav_arcs_buf` is **not** shipped; its
+own best was `ckpt_500000`, the first time in six runs the final checkpoint was
+selected on the seed-43 eval — and on seed 42 at n=1000 it is a tie with 350k
+and 400k, not a winner. The first `sac_nav` run has **no seed-42 figures** — the polygon
 observation changed the observation space, so its checkpoints cannot be loaded
 and only its training logs survive (86.4% goal, 57.7% clean, 28.6%
 goal-via-violation over 7,004 episodes; ship pick was `ckpt_460000`). The
@@ -125,6 +131,27 @@ the original disc run means reverting both the observation and the 15 km band.
   −8.01/episode tax bought a 5 pp cut in blocked decisions and no scored metric.
   A passability signal needs a *direction* — a first-vertex bearing or tangent
   bearings — which is what `nav_arcs` supplies.
+- **Buffered tangents (`tangent_buffer_km=5.0`).** The hypothesis was that the
+  policy over-avoids because the reported tangent grazes the edge, so the
+  efficient line is the one that clips. Falsified on its own primary metric:
+  paired on the 339 episodes clean under both, blocked-line excess over the
+  geometric floor moved **+0.15 pp mean / +0.02 median (p=0.755)** — a
+  statistical zero — while clean share fell **86.3% → 82.3%** (p=0.014, 65
+  gained / 105 lost) and RA entries rose **0.142 → 0.221** (p=0.016). The cost
+  side did work as designed (flights inside 1 km **14.4% → 6.4%**, p10 clearance
+  0.74 → 1.51 km), which is what makes the null informative: the policy *can*
+  fly a flyable tangent and still spends the information on margin, not
+  distance. Mechanism for the loss is measured — the dilation **tripled the
+  share of states whose nearest arc exceeds 150°** (3.76% → 11.22%; 10.8% →
+  34.8% in the 5–10 km band), the known signature of the stuck regime, so it
+  bought margin by destroying steering resolution close in. Caveat worth
+  carrying: both arc runs are **n=1 at seed 0** and 4.0 pp is within two-seed
+  noise, though the saturation mechanism reproduces on both policies'
+  trajectories. What this isolates: the arcs gain came from **representing
+  extent**, not from pre-applying margin to it — a dilated tangent is a monotone
+  transform of a tangent the network already had. "Change the observation" is
+  not the lever; "give the network a quantity it could not otherwise compute"
+  is.
 - **Reward multiples to escape the wandering-timeout basin.** Three runs tried it.
   `w_reach` 10 → 50 shrank the class (7.8% → 2.6%) but not its character: 46.4%
   of steps still increase distance to goal, **0 of 51** ever reach the 5 km
