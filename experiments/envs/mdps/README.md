@@ -90,6 +90,32 @@ the original disc run means reverting both the observation and the 15 km band.
   and collapsing the arcs back to dh20's information content moves the action
   more than a 10° goal-bearing rotation does.
 
+**The arc encoding fails at both ends of its range — the standing open problem.**
+
+`nav_arcs` reports each obstacle's subtended interval, which stops indicating a
+usable direction when it is very wide (the obstacle wraps the view and both
+tangents point backwards) or degenerate (width 0, the agent inside a hull
+concavity). Restricted-area entries concentrate in exactly those states: of
+`ckpt_400000`'s 142 entries on 1000 seed-42 episodes, **45.1% occur with the
+nearest arc wider than 150°** against a **5.42%** population base rate — an
+**8.3× enrichment** — and the width distribution at entry is bimodal (median
+142.5°, p10 **0.0°**), so 64.8% sit above 90° and the rest cluster at the
+degenerate end. Three previously separate findings reduce to this one mechanism:
+the 6.8 pp of RA-only violating goals, the 1.1 pp of obstacle-trapped timeouts
+(34.8% of their steps exceed 150°), and `sac_nav_arcs_buf`'s 4.0 pp regression
+(buffering tripled the >150° share). **The fix is a representation that stays
+well-defined there** — the merged free-arc union (the complement of the union of
+blocked arcs) gives a direction regardless of how wide or degenerate the blocked
+intervals are, and it is the one candidate that is genuinely uncomputable from
+the current 86 floats, needing interval union and sorting across slots.
+
+One loose end worth chasing before building it: in `entries_ckpt400000.csv` the
+observed margin at entry (median **1.089 km**) exceeds the true nearest-polygon
+margin (median **0.224 km**). If the policy's own clearance channel
+systematically overstates clearance by ~0.9 km at the moment of entry that is a
+cheap fix with real upside, but the two columns' definitions have not been
+reconciled and the gap may be an artefact of which obstacle each refers to.
+
 **Measured neutral-to-worse — do not re-run.**
 
 > Provenance note: most figures below are citable to a report in
@@ -152,6 +178,29 @@ the original disc run means reverting both the observation and the 15 km band.
   transform of a tangent the network already had. "Change the observation" is
   not the lever; "give the network a quantity it could not otherwise compute"
   is.
+- **A visibility-graph route hint in the observation** (first-leg bearing +
+  detour ratio). Ruled out **before training**, by a 200-episode probe of
+  `sac_nav_arcs` `ckpt_400000` on seed 42 (23,824 states). The route does carry
+  information relative to the goal bearing — on blocked states the two differ by
+  a median **40.2°**, 83.9% by more than 10°, detour ratio median 1.154 — but
+  the policy has already reconstructed it: on blocked clean states
+  `|hdg − route|` is **22.3°** against `|hdg − goal|` **46.4°** (p=8e-261), its
+  heading is closer to the route than the goal **75.8%** of the time, and where
+  the two demand opposite turns it follows the route **60.6%**. The reason is
+  structural: for a single convex obstacle the shortest path bends exactly at the
+  tangent point, so `nav_arcs`'s tangent bearings **already are** the
+  visibility-graph first leg. The residual 22° is **deliberate margin, not
+  error** — the policy flies *wider* than the route **67.3%** of the time
+  (median +13.1° wider, i.e. further off-straight than optimal, not cutting
+  inside) — and it quantitatively accounts for the path excess: a persistent
+  22.26° offset costs **8.05 pp** of path against a measured blocked-line excess
+  of +10.08 pp median. **So the ~15 pp path excess is not an information gap, it
+  is priced margin**, and it is the same margin that buys the clean-share
+  advantage over the path-optimal tangent heuristic (86.3% vs 77.1% clean, 13.2 s
+  vs 44.4 s RA time). Path efficiency and clean share are two points on one
+  margin/efficiency frontier; the lever is the reward or the clearance band, not
+  a new observation channel. Solver validated against every finite row of
+  `experiments/reports/data/geometric_floors_seed42.csv` to **5.7e-14 km**.
 - **Reward multiples to escape the wandering-timeout basin.** Three runs tried it.
   `w_reach` 10 → 50 shrank the class (7.8% → 2.6%) but not its character: 46.4%
   of steps still increase distance to goal, **0 of 51** ever reach the 5 km
