@@ -10,7 +10,13 @@ measured neutral-to-worse and the reasons are specific.
 
 Other files here: `speed_avoid.py` (speed-only collision avoidance, traffic-only
 obs, `sac_speed`), `multi_policy.py` (one rollout, two independent heads — nav +
-speed — on the same aircraft, `concurrent_competition`), `basic_mdp_single.py`
+speed — on the same aircraft, `concurrent_competition`), `joint_cpa.py` (one
+policy owning heading + speed: `nav_arcs` obs + per-intruder CPA/TCPA/bearing, intrusion
+reward, `sac_joint_cpa`; `JointCpaMissEnv` adds the signed miss side at CPA,
+`sac_joint_cpa_miss`; `JointCpaShapedEnv` adds potential-based CPA shaping,
+`sac_joint_cpa_band25_tanh_shape[_scratch]`), `joint_cpa_rev.py`
+(`JointCpaReversalEnv`: heading-reversal penalty + `prev_heading_action` obs,
+`sac_joint_cpa_band25_tanh_rev`), `basic_mdp_single.py`
 and `template_*.py` (starting points).
 
 ## Current best
