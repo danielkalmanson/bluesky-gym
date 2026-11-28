@@ -76,10 +76,17 @@ def main():
 
     if args.resume is not None:
         run_dir = f"{config.artifacts_dir}/{config.name}"
-        config.training.resume_from = run_dir if args.resume is True else args.resume
-        if not os.path.exists(config.training.resume_from):
-            raise SystemExit(f"Nothing to resume: {config.training.resume_from} "
-                             "does not exist. Train the config first.")
+        path = run_dir if args.resume is True else args.resume
+        # The trainer wants a run directory or a model path *without* .zip:
+        # SB3 appends .zip on load, and the replay buffer is looked up as
+        # <path>_replay_buffer.pkl, so a "model.zip" path would silently
+        # resume without its buffer.
+        if path.endswith(".zip"):
+            path = path[:-len(".zip")]
+        if not (os.path.isdir(path) or os.path.exists(path + ".zip")):
+            raise SystemExit(f"Nothing to resume: neither {path}/ nor {path}.zip "
+                             "exists. Train the config first.")
+        config.training.resume_from = path
 
     trainer = get_trainer(config)
     verb = "Resuming" if config.training.resume_from else "Training"

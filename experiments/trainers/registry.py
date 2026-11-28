@@ -1,13 +1,14 @@
 """Map trainer names to builder functions."""
 
 from experiments.configs.base import ExperimentConfig
-from experiments.trainers import concurrent_sac, ppo, ppo_multi_agent, sac
+from experiments.trainers import concurrent_sac, ppo, ppo_multi_agent, sac, sac_ma
 
 TRAINERS = {
     "sac": sac.build,
     "ppo": ppo.build,
     "ppo_multi_agent": ppo_multi_agent.build,
     "concurrent_sac": concurrent_sac.build,
+    "sac_ma": sac_ma.build,
 }
 
 

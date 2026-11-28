@@ -51,3 +51,41 @@ class NavRewardConfig:
     # decision at the default cadence, so this is also the policy's lookahead in
     # decision steps -- widen it if turn authority (``d_heading``) is reduced.
     clearance_band_km: float = 5.0
+
+
+@dataclass
+class JointRewardConfig(NavRewardConfig):
+    """Weights for ``envs/mdps/joint_cpa.py``: the nav reward plus traffic.
+
+    Inherits every nav weight (so ``nav_heading.reward`` reads it unchanged) and
+    adds the two loss-of-separation terms. The defaults price an intrusion
+    exactly like a restricted-area violation (-0.5 per second, -5 per event):
+    both are scored metrics of equal standing in COMPETITION.md, so neither is
+    given priority by default.
+    """
+
+    w_intrusion_time: float = -0.5    # per second within 5 NM of another aircraft
+    w_intrusion_event: float = -5.0   # per distinct loss of separation
+
+    # Potential-based CPA shaping, read only by ``JointCpaShapedEnv``
+    # (``envs/mdps/joint_cpa.py``); 0.0 disables it. Per decision the reward
+    # gains ``w_cpa_shaping * (shaping_gamma * phi' - phi)`` with
+    #   phi = -sum_i exp(-max(tcpa_i, 0) / shaping_tau_s)
+    #               * max(0, 1 - cpa_i / shaping_radius_nm)
+    # over every other aircraft (straight-line CPA from the true sim state).
+    # Imminent, deep conflicts dominate; distant or resolved ones contribute ~0.
+    # Potential-based (Ng et al. 1999), so the optimal policy is unchanged and
+    # left-right chatter nets ~0; ``shaping_gamma`` must equal SAC's gamma.
+    w_cpa_shaping: float = 0.0
+    shaping_radius_nm: float = 6.0    # 5 NM separation + 1 NM margin
+    shaping_tau_s: float = 300.0      # urgency decay; median first warning ~350 s out
+    shaping_gamma: float = 0.99
+
+    # Heading-reversal penalty, read only by ``JointCpaReversalEnv``
+    # (``envs/mdps/joint_cpa_rev.py``); 0.0 disables it. Per decision the reward
+    # gains ``w_heading_reversal * max(0, -a_h * a_h_prev)`` (normalized heading
+    # actions in [-1, 1]): zero unless the turn changes side, and then the product
+    # of the two deflections, so small wiggles near 0 cost ~nothing and a full
+    # left-to-right swing costs the whole weight. Not potential-based: it changes
+    # the optimal policy, which is the point (persistence, not just faster credit).
+    w_heading_reversal: float = 0.0

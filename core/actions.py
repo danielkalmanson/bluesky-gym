@@ -10,7 +10,10 @@ import numpy as np
 import bluesky as bs
 from gymnasium import spaces
 
-MpS2Kt = 1.94384
+# BlueSky's own knot (bluesky.tools.aero.kts = 0.514444 m/s). A rounded
+# 1.94384 kt/(m/s) does not invert it exactly: every "hold speed" SPD command
+# then lost ~0.001 kt, enough to make closed-loop rollouts diverge.
+MpS2Kt = 1.0 / 0.514444
 
 
 def _bound_angle(angle_deg):
@@ -82,7 +85,7 @@ class SpeedAction:
 
     The action is a normalized value in [-1, 1] (continuous) or a Discrete
     index (discrete). The ownship CAS is queried from the current BlueSky
-    simulation state and ``action * d_speed`` (m/s) is added before issuing
+    simulation state and ``action * d_speed`` (knots) is added before issuing
     a SPD command in knots.
 
     Parameters
@@ -106,7 +109,7 @@ class SpeedAction:
         if self.n_discrete is not None:
             action = _discrete_to_float(action, self.n_discrete)
         ac_idx = bs.traf.id2idx(ac_id)
-        new_spd = (bs.traf.cas[ac_idx] + float(action) * self.d_speed / MpS2Kt) * MpS2Kt
+        new_spd = bs.traf.cas[ac_idx] * MpS2Kt + float(action) * self.d_speed
         bs.stack.stack(f"SPD {ac_id} {new_spd}")
 
 
