@@ -6,7 +6,7 @@ from experiments.configs import (
     concurrent_competition, ppo_competition, ppo_multi_agent,
     sac_competition, sac_nav, sac_nav_arcs, sac_nav_arcs_buf,
     sac_nav_clearpath, sac_nav_dh20,
-    sac_joint_cpa, sac_joint_cpa_band, sac_joint_cpa_band25_tanh, sac_joint_cpa_band25_tanh_shape, sac_joint_cpa_band25_tanh_shape_scratch, sac_joint_cpa_band25_tanh_rev, sac_joint_cpa_band25_tanh_af, sac_joint_cpa_miss, sac_joint_cpa_warm, sac_ma_tanh_ft, sac_ma_tanh_ft_cont, sac_speed,
+    sac_joint_cpa, sac_joint_cpa_band, sac_joint_cpa_band25_tanh, sac_joint_cpa_band25_tanh_shape, sac_joint_cpa_band25_tanh_shape_scratch, sac_joint_cpa_band25_tanh_rev, sac_joint_cpa_band25_tanh_af, sac_joint_cpa_miss, sac_joint_cpa_warm, sac_ma_af20_ft, sac_ma_af20_ft_cont, sac_ma_tanh_ft, sac_ma_tanh_ft_cont, sac_speed,
 )
 from experiments.configs.base import ExperimentConfig
 
@@ -34,6 +34,8 @@ CONFIGS: dict[str, ExperimentConfig] = {
     "sac_speed": sac_speed.CONFIG,
     "sac_ma_tanh_ft": sac_ma_tanh_ft.CONFIG,
     "sac_ma_tanh_ft_cont": sac_ma_tanh_ft_cont.CONFIG,
+    "sac_ma_af20_ft": sac_ma_af20_ft.CONFIG,
+    "sac_ma_af20_ft_cont": sac_ma_af20_ft_cont.CONFIG,
     "concurrent_competition": concurrent_competition.CONFIG,
 }
 
