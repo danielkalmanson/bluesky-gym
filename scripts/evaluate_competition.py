@@ -50,6 +50,18 @@ def make_env(kind, n_agents=N_AGENTS_MA):
     Do NOT change the fixed scoring params (intrusion_distance, episode_time_limit,
     distance_margin, n_intruders/n_agents, n_obstacles, ...).
     """
+    # Our MDP: COMPETITION_CONFIG names an experiments config of the joint_cpa
+    # family; its env_kwargs (obs encoding, action scaling, action_frequency)
+    # build the single-agent env or its per-agent multi-agent port. Unset = base env.
+    config_key = os.environ.get("COMPETITION_CONFIG")
+    if config_key:
+        from experiments.configs import get_config
+        kw = dict(get_config(config_key).env.env_kwargs)
+        if kind == "sa":
+            from experiments.envs.mdps.joint_cpa import JointCpaMissEnv
+            return JointCpaMissEnv(**kw)
+        from experiments.envs.mdps.joint_cpa_ma import JointCpaMissZooEnv
+        return JointCpaMissZooEnv(n_agents=n_agents, **kw)
     if kind == "sa":
         import gymnasium as gym
         import bluesky_gym
@@ -62,16 +74,17 @@ def make_env(kind, n_agents=N_AGENTS_MA):
 def load_policy(kind, model_path=None):
     """Return an ``act(obs) -> action`` callable.
 
-    Default is the neutral 'fly straight to the goal' policy. Load your trained
-    model here, e.g.::
-
-        from stable_baselines3 import PPO
-        model = PPO.load(model_path)
-        return lambda obs: model.predict(obs, deterministic=True)[0]
+    Default is the neutral 'fly straight to the goal' policy. With ``--model``,
+    a Stable-Baselines3 SAC checkpoint (shared by all agents in the MA env).
     """
-    if model_path is not None:
-        raise NotImplementedError("load your trained policy in load_policy()")
-    return lambda obs: np.zeros(2, dtype=np.float32)
+    if model_path is None:
+        return lambda obs: np.zeros(2, dtype=np.float32)
+    import torch
+    from stable_baselines3 import SAC
+    torch.set_num_threads(1)
+    model = SAC.load(model_path, device="cpu")
+    keys = list(model.observation_space.spaces)
+    return lambda obs: model.predict({k: obs[k] for k in keys}, deterministic=True)[0]
 # =============================================================================
 
 
