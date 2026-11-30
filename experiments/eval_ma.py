@@ -19,6 +19,9 @@ scenario generator; ``--check-shard`` verifies this.
         --start 250 --episodes 250 --out y.csv
     # summarize (any number of shard CSVs, globbed)
     python -m experiments.eval_ma --summarize y_*.csv
+    # watch a trained MA policy fly (pygame window, no CSV needed)
+    python -m experiments.eval_ma --config sac_ma_af20_ft \\
+        --model artifacts/sac_ma_af20_ft/model.zip --episodes 3 --render human
 """
 
 import argparse
@@ -38,14 +41,14 @@ METRICS = [
 FIELDS = ["episode", "agent"] + METRICS
 
 
-def make_env(config_key, n_agents):
+def make_env(config_key, n_agents, render_mode=None):
     if config_key is None:
         from bluesky_zoo.competition_v0 import CompetitionZooEnv
-        return CompetitionZooEnv(n_agents=n_agents)
+        return CompetitionZooEnv(n_agents=n_agents, render_mode=render_mode)
     from experiments.configs import get_config
     from experiments.envs.mdps.joint_cpa_ma import JointCpaMissZooEnv
     kw = dict(get_config(config_key).env.env_kwargs)
-    return JointCpaMissZooEnv(n_agents=n_agents, **kw)
+    return JointCpaMissZooEnv(n_agents=n_agents, render_mode=render_mode, **kw)
 
 
 def make_policy(model_path):
@@ -74,12 +77,14 @@ def seek(env, start, seed=SEED):
 
 
 def run(args):
-    env = make_env(args.config, args.n_agents)
+    env = make_env(args.config, args.n_agents, args.render)
     act = make_policy(args.model)
     seek(env, args.start, args.seed)
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    out = args.out or os.devnull
+    if args.out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     t0 = time.time()
-    with open(args.out, "w", newline="") as fh:
+    with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=FIELDS)
         w.writeheader()
         for i in range(args.episodes):
@@ -148,6 +153,8 @@ def main():
     p.add_argument("--seed", type=int, default=SEED,
                    help="scenario stream; 42 is the official one, use 43 for model selection")
     p.add_argument("--out", default=None)
+    p.add_argument("--render", default=None, choices=["human"],
+                   help="watch the rollout in a pygame window (--out then optional)")
     p.add_argument("--summarize", nargs="+", default=None, metavar="CSV")
     p.add_argument("--check-shard", action="store_true")
     args = p.parse_args()
@@ -157,8 +164,8 @@ def main():
         return check_shard(args)
     if args.model != "hold" and args.config is None:
         raise SystemExit("--config is required with a model checkpoint")
-    if not args.out:
-        raise SystemExit("--out is required")
+    if not args.out and not args.render:
+        raise SystemExit("--out is required (unless --render)")
     run(args)
 
 
