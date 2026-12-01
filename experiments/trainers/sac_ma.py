@@ -97,7 +97,7 @@ class SACMultiAgentTrainer(BaseTrainer):
     def load_model(self, path: str, env):
         return SAC.load(path, env=self._stub(env), device="cpu")
 
-    def rollout(self, model, n_episodes: int) -> list[float]:
+    def rollout(self, model, n_episodes: int, seed: int | None = None) -> list[float]:
         raise NotImplementedError("use experiments.eval_ma")
 
     # ---------------------------------------------------------------- evals

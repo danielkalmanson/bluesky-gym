@@ -230,14 +230,14 @@ class ConcurrentSACTrainer(BaseTrainer):
         print(f"Saved {len(models)} head models to {cfg.artifacts_dir}/{cfg.name}/")
         return f"{cfg.artifacts_dir}/{cfg.name}"
 
-    def rollout(self, models, n_episodes: int) -> list[float]:
+    def rollout(self, models, n_episodes: int, seed: int | None = None) -> list[float]:
         """Roll out the composite policy; returns the summed per-episode reward."""
         env = self._make_training_env()
         env_cls = import_object(self.config.env.env_class)
         returns = []
 
-        for _ in range(n_episodes):
-            obs, _ = env.reset()
+        for ep in range(n_episodes):
+            obs, _ = env.reset(seed=seed if ep == 0 else None)
             terminated = truncated = False
             total = 0.0
             while not (terminated or truncated):

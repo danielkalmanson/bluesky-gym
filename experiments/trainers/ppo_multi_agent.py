@@ -35,10 +35,12 @@ class PPOMultiAgentTrainer(BaseTrainer):
     def load_model(self, path: str, env):
         return PPO.load(path, env=env)
 
-    def rollout(self, model, n_episodes: int) -> list[float]:
+    def rollout(self, model, n_episodes: int, seed: int | None = None) -> list[float]:
         """Average per-agent episode return over completed sub-env episodes."""
         env = self._make_training_env()
         returns = []
+        if seed is not None:
+            env.seed(seed)
         obs = env.reset()
 
         while len(returns) < n_episodes:

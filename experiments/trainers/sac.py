@@ -31,12 +31,12 @@ class SACTrainer(BaseTrainer):
     def load_model(self, path: str, env):
         return SAC.load(path, env=env)
 
-    def rollout(self, model, n_episodes: int) -> list[float]:
+    def rollout(self, model, n_episodes: int, seed: int | None = None) -> list[float]:
         env = make_single_agent_env(self.config.env)
         returns = []
 
-        for _ in range(n_episodes):
-            obs, _ = env.reset()
+        for ep in range(n_episodes):
+            obs, _ = env.reset(seed=seed if ep == 0 else None)
             done = truncated = False
             total = 0.0
             while not (done or truncated):

@@ -174,8 +174,13 @@ class BaseTrainer(ABC):
     def load_model(self, path: str, env):
         """Load a saved SB3 model."""
 
-    def evaluate(self, n_episodes: int = 10, render_mode: str | None = None, model=None):
-        """Roll out a trained or supplied model and return per-episode returns."""
+    def evaluate(self, n_episodes: int = 10, render_mode: str | None = None, model=None,
+                 seed: int | None = None):
+        """Roll out a trained or supplied model and return per-episode returns.
+
+        ``seed`` seeds the first reset only; later episodes continue that RNG
+        stream, as in the official harness (seed 42 = the scored scenarios).
+        """
         cfg = self.config
         if render_mode is not None:
             cfg.env.render_mode = render_mode
@@ -183,8 +188,8 @@ class BaseTrainer(ABC):
         if model is None:
             model = self.load()
 
-        return self.rollout(model, n_episodes)
+        return self.rollout(model, n_episodes, seed=seed)
 
     @abstractmethod
-    def rollout(self, model, n_episodes: int) -> list[float]:
+    def rollout(self, model, n_episodes: int, seed: int | None = None) -> list[float]:
         """Run episodes and collect returns."""
